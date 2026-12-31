@@ -4,7 +4,7 @@ import httpx
 from dotenv import load_dotenv
 from mcp.server import MCPServer
 
-from gmail_auth import get_gmail_service
+from gmail_auth import get_drive_service, get_gmail_service
 
 load_dotenv()
 mcp = MCPServer("my-assistant")
@@ -64,7 +64,24 @@ def get_latest_emails(limit: int = 5) -> str:
         return f"Gmail request failed: {error}"
 
     return "\n".join(lines) or "No emails found."
+@mcp.tool()
+def get_recent_files(limit: int = 5) -> str:
+    """Get the most recently modified files in my Google Drive."""
+    try:
+        result = get_drive_service().files().list(
+            pageSize=limit,
+            orderBy="modifiedTime desc",
+            q="trashed = false",
+            fields="files(name, modifiedTime, webViewLink)",
+        ).execute()
+    except Exception as error:
+        return f"Drive request failed: {error}"
 
+    lines = [
+        f"{f['name']} | {f['modifiedTime']} | {f['webViewLink']}"
+        for f in result.get("files", [])
+    ]
+    return "\n".join(lines) or "No files found."
 
 if __name__ == "__main__":
     mcp.run()

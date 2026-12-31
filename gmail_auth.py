@@ -5,13 +5,16 @@ from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
 from googleapiclient.discovery import build
 
-SCOPES = ["https://www.googleapis.com/auth/gmail.readonly"]
+SCOPES = [
+    "https://www.googleapis.com/auth/gmail.readonly",
+    "https://www.googleapis.com/auth/drive.metadata.readonly",
+]
 FOLDER = Path(__file__).parent
 TOKEN = FOLDER / "token.json"
 CREDENTIALS = FOLDER / "credentials.json"
 
 
-def get_gmail_service(allow_login=False):
+def get_credentials(allow_login=False):
     creds = None
     if TOKEN.exists():
         creds = Credentials.from_authorized_user_file(TOKEN, SCOPES)
@@ -26,9 +29,17 @@ def get_gmail_service(allow_login=False):
             creds = flow.run_local_server(port=0)
         TOKEN.write_text(creds.to_json())
 
-    return build("gmail", "v1", credentials=creds)
+    return creds
+
+
+def get_gmail_service():
+    return build("gmail", "v1", credentials=get_credentials())
+
+
+def get_drive_service():
+    return build("drive", "v3", credentials=get_credentials())
 
 
 if __name__ == "__main__":
-    profile = get_gmail_service(allow_login=True).users().getProfile(userId="me").execute()
-    print("Connected to:", profile["emailAddress"])
+    get_credentials(allow_login=True)
+    print("Signed in for Gmail and Drive.")
