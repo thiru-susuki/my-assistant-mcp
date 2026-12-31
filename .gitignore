@@ -13,3 +13,6 @@ wheels/
 .notes.txt
 
 notes.txt
+
+credentials.json
+token.json

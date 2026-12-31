@@ -1,7 +1,10 @@
 import os
+
 import httpx
 from dotenv import load_dotenv
 from mcp.server import MCPServer
+
+from gmail_auth import get_gmail_service
 
 load_dotenv()
 mcp = MCPServer("my-assistant")
@@ -35,6 +38,32 @@ async def get_my_pull_requests(limit: int = 5) -> str:
 
     lines = [f"{pr['title']} | {pr['state']} | {pr['html_url']}" for pr in pull_requests]
     return "\n".join(lines)
+
+
+@mcp.tool()
+def get_latest_emails(limit: int = 5) -> str:
+    """Get the sender, subject and date of the latest emails in my Gmail inbox."""
+    try:
+        gmail = get_gmail_service()
+        result = gmail.users().messages().list(
+            userId="me", labelIds=["INBOX"], maxResults=limit
+        ).execute()
+
+        lines = []
+        for item in result.get("messages", []):
+            message = gmail.users().messages().get(
+                userId="me", id=item["id"], format="metadata",
+                metadataHeaders=["From", "Subject", "Date"],
+            ).execute()
+            headers = {h["name"].lower(): h["value"] for h in message["payload"]["headers"]}
+            lines.append(
+                f"{headers.get('from', 'Unknown')} | "
+                f"{headers.get('subject', '(no subject)')} | {headers.get('date', '')}"
+            )
+    except Exception as error:
+        return f"Gmail request failed: {error}"
+
+    return "\n".join(lines) or "No emails found."
 
 
 if __name__ == "__main__":
